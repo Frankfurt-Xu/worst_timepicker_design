@@ -72,7 +72,7 @@ void AdjustWindow::keyPressEvent(QKeyEvent *event) {
         seqLabels[currentStep]->setStyleSheet(COL_RIGHT);
         correctCount++;
     }else{
-        seqLabels[currentStep]->setStyleSheet(COL_WRONG);
+        this->accept();
     }
 
     currentStep++;
