@@ -9,7 +9,10 @@
 #include <QVector>
 #include <QHBoxLayout>
 #include <QRandomGenerator>
-
+#include <QShowEvent>
+#include <QMouseEvent>
+#include <QFont>
+#include <QGraphicsOpacityEffect>
 // 解锁后弹出的调整窗口
 class AdjustWindow : public QDialog
 {
@@ -21,8 +24,11 @@ public:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    // 新增：鼠标移动事件声明（对应擦除功能）
+    void mouseMoveEvent(QMouseEvent *event) override;
 
 private:
+    // 确保函数声明与实现一致
     void generateRandomSeq();
     void updateSeqUI();
 
@@ -32,6 +38,8 @@ private:
 
     QVector<Qt::Key> randomSeq;
     QVector<QLabel*> seqLabels;
+    // 新增：保存hint标签（用于鼠标事件）
+    QLabel *hintLab = nullptr;
 
     const QString COL_NORMAL = "font-size:24px;";
     const QString COL_RIGHT  = "color:yellow; font-size:24px;";
@@ -48,8 +56,11 @@ public:
 protected:
     void keyPressEvent(QKeyEvent *event) override;
     void showEvent(QShowEvent *event) override;
+    // 新增：鼠标移动事件声明（对应擦除功能）
+    void mouseMoveEvent(QMouseEvent *event) override;
 
 private slots:
+    // 确保槽函数声明与实现一致
     void resetAllSequence();
     void showFinalTime();
 
@@ -68,6 +79,7 @@ private:
     const QString COL_NORMAL = "color:black;";
     const QString COL_RIGHT  = "color:yellow;";
 
+    // 确保函数声明与实现一致
     void updateTimeUI(); // 更新时间显示
 };
 

@@ -3,6 +3,20 @@
 #include <QVBoxLayout>
 #include <QFont>
 #include <algorithm>
+#include <QMouseEvent>
+#include <QPoint>
+#include <cmath>
+
+// 全局常量：鼠标检测半径（可调整）
+const int MOUSE_DETECT_RADIUS = 50;
+
+// 辅助函数：计算鼠标到组件的距离
+inline double getDistanceToWidget(const QPoint& mousePos, const QWidget* widget) {
+    QPoint widgetCenter = widget->geometry().center();
+    int dx = mousePos.x() - widgetCenter.x();
+    int dy = mousePos.y() - widgetCenter.y();
+    return sqrt(dx*dx + dy*dy);
+}
 
 // ===================== 调整窗口实现 =====================
 AdjustWindow::AdjustWindow(int unlockType, QWidget *parent)
@@ -21,25 +35,29 @@ AdjustWindow::AdjustWindow(int unlockType, QWidget *parent)
         seqLayout->addWidget(lab);
     }
     QVBoxLayout *mainLayout = new QVBoxLayout(this);
-    QLabel *hint = new QLabel(this);
+    // 改为成员变量hintLab（原hint是局部变量，鼠标事件无法访问）
+    hintLab = new QLabel(this);
     switch (unlockType) {
         case 0:
-            hint->setText("调整小时");
+            hintLab->setText("调整小时");
             break;
         case 1:
-            hint->setText("调整分钟");
+            hintLab->setText("调整分钟");
             break;
         case 2:
-            hint->setText("调整秒");
+            hintLab->setText("调整秒");
             break;
     }
-    mainLayout->addWidget(hint);
-    hint->setAlignment(Qt::AlignCenter);
-    hint->setFont(QFont("Arial", 20, QFont::Bold));
+    mainLayout->addWidget(hintLab);
+    hintLab->setAlignment(Qt::AlignCenter);
+    hintLab->setFont(QFont("Arial", 20, QFont::Bold));
     mainLayout->addLayout(seqLayout);
     mainLayout->setContentsMargins(30,30,30,30);
     generateRandomSeq();
     updateSeqUI();
+
+    // 开启鼠标跟踪（无需按下鼠标）
+    setMouseTracking(true);
 }
 
 void AdjustWindow::generateRandomSeq() {
@@ -87,6 +105,32 @@ void AdjustWindow::keyPressEvent(QKeyEvent *event) {
 void AdjustWindow::showEvent(QShowEvent *event) {
     this->setFocus();
     QDialog::showEvent(event);
+}
+
+// 新增：AdjustWindow的鼠标移动事件（擦除功能）
+void AdjustWindow::mouseMoveEvent(QMouseEvent *event) {
+    QPoint mousePos = event->pos();
+    QGraphicsOpacityEffect* effect = nullptr;
+
+    // 处理提示标签
+    effect = dynamic_cast<QGraphicsOpacityEffect*>(hintLab->graphicsEffect());
+    if (!effect) {
+        effect = new QGraphicsOpacityEffect(hintLab);
+        hintLab->setGraphicsEffect(effect);
+    }
+    effect->setOpacity(getDistanceToWidget(mousePos, hintLab) <= MOUSE_DETECT_RADIUS ? 1.0 : 0);
+
+    // 处理序列标签
+    for (QLabel* lab : seqLabels) {
+        effect = dynamic_cast<QGraphicsOpacityEffect*>(lab->graphicsEffect());
+        if (!effect) {
+            effect = new QGraphicsOpacityEffect(lab);
+            lab->setGraphicsEffect(effect);
+        }
+        effect->setOpacity(getDistanceToWidget(mousePos, lab) <= MOUSE_DETECT_RADIUS ? 1.0 : 0);
+    }
+
+    QDialog::mouseMoveEvent(event);
 }
 
 // ===================== 主窗口实现 =====================
@@ -174,6 +218,12 @@ TimePicker::TimePicker(QWidget *parent)
     connect(btnConfirm, &QPushButton::clicked, this, &TimePicker::showFinalTime);
     connect(btnQuit, &QPushButton::clicked, qApp, &QApplication::quit);
     updateTimeUI();
+
+    // 开启鼠标跟踪
+    setMouseTracking(true);
+    for (QWidget* w : findChildren<QWidget*>()) {
+        w->setMouseTracking(true);
+    }
 }
 
 void TimePicker::updateTimeUI() {
@@ -245,6 +295,43 @@ void TimePicker::keyPressEvent(QKeyEvent *event)
     }
 
     this->setFocus();
+}
+
+// 新增：TimePicker的鼠标移动事件（擦除功能）
+void TimePicker::mouseMoveEvent(QMouseEvent *event) {
+    QPoint mousePos = event->pos();
+
+    // 使用统一的函数处理透明度
+    auto updateOpacity = [&](QWidget* widget, double radius = MOUSE_DETECT_RADIUS) {
+        QGraphicsOpacityEffect* effect = dynamic_cast<QGraphicsOpacityEffect*>(widget->graphicsEffect());
+        if (!effect) {
+            effect = new QGraphicsOpacityEffect(widget);
+            widget->setGraphicsEffect(effect);
+        }
+        effect->setOpacity(getDistanceToWidget(mousePos, widget) <= radius ? 1.0 : 0);
+    };
+
+    // 更新时间标签
+    updateOpacity(labHour);
+    updateOpacity(labMin);
+    updateOpacity(labSec);
+
+    // 更新按钮
+    updateOpacity(btnConfirm);
+    updateOpacity(btnQuit);
+
+    // 更新结果标签
+    updateOpacity(labResult);
+
+    // 更新箭头标签
+    auto updateArrows = [&](const QVector<QLabel*>& labels) {
+        for (QLabel* lab : labels) updateOpacity(lab);
+    };
+    updateArrows(labelsHour);
+    updateArrows(labelsMin);
+    updateArrows(labelsSec);
+
+    QWidget::mouseMoveEvent(event);
 }
 
 int main(int argc, char *argv[]) {
